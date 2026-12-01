@@ -14,75 +14,54 @@ namespace BudgetTracker.Controllers
     {
         private readonly IInvestmentAppService _investmentAppService;
         private readonly ITagAppService _tagAppService;
+        private readonly IStockPriceAppService _stockPriceAppService;
 
-        public InvestmentController(IInvestmentAppService investmentAppService, ITagAppService tagAppService)
+        public InvestmentController(IInvestmentAppService investmentAppService, 
+                                    ITagAppService tagAppService,
+                                    IStockPriceAppService stockPriceAppService)
         {
             _investmentAppService = investmentAppService;
             _tagAppService = tagAppService;
+            _stockPriceAppService = stockPriceAppService;
         }
 
         private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         // GET: Investment
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(int page = 1)
         {
-            var investments = await _investmentAppService.GetAllByUserAsync(CurrentUserId);
-            var types = investments.Select(i => i.Tag?.Name).Distinct().ToList();
+            // For add new
+            var tags = _tagAppService.GetAllTagsAsync(RecordType.Investment, CurrentUserId);
+            ViewBag.Tags = new SelectList(tags.Result, "Id", "Name");
+            var tickers = await _stockPriceAppService.GetAllAsync();
+            ViewBag.Tickers = new SelectList(tickers, "Ticker", "Ticker");
+
+            var investments = await _investmentAppService.GetPagedByUserAsync(CurrentUserId, new PagingRequestDto { PageNumber = page, PageSize = 10 });
+            var types = tags.Result.Select(i => i.Name).Distinct().ToList();
             ViewBag.Types = types;
             return View(investments);
         }
 
         // GET: Filtered Investment
-        public async Task<IActionResult> Filter(string? type, DateTime? startDate, DateTime? endDate)
+        public async Task<IActionResult> Filter(string? type, DateTime? startDate, DateTime? endDate, int page = 1)
         {
-            var investments = await _investmentAppService.GetAllByUserAsync(CurrentUserId);
-            if (!string.IsNullOrEmpty(type))
+            var filter = new InvestmentFilterDto
             {
-                investments = investments.Where(i => i.Tag != null && i.Tag.Name.ToLower() == type.ToLower());
-            }
-            if (startDate.HasValue)
-            {
-                investments = investments.Where(i => i.DateInvested >= startDate.Value);
-            }
-            if (endDate.HasValue)
-            {
-                investments = investments.Where(i => i.DateInvested <= endDate.Value);
-            }
+                Type = type,
+                StartDate = startDate,
+                EndDate = endDate
+            };
+            var investments = await _investmentAppService.GetPagedByUserAsync(CurrentUserId, new PagingRequestDto { PageNumber = page, PageSize = 10 }, filter);
             return PartialView("_InvestmentTablePartial", investments);
         }
 
-
-        // GET: Investment/Details/5
-        public async Task<IActionResult> Details(int? id)
-        {
-            if (id == null)
-            {
-                return NotFound();
-            }
-
-            var investment = await _investmentAppService.GetByIdAsync(id.Value, CurrentUserId);
-            if (investment == null)
-            {
-                return NotFound();
-            }
-
-            return View(investment);
-        }
-
-        // GET: Investment/Create
-        public IActionResult Create()
-        {
-            var tags = _tagAppService.GetAllTagsAsync(RecordType.Investment, CurrentUserId);
-            ViewBag.Tags = new SelectList(tags.Result, "Id", "Name");
-            return View();
-        }
 
         // POST: Investment/Create
         // To protect from overposting attacks, enable the specific properties you want to bind to.
         // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,TagId,Amount,DateInvested,CurrentValue")] InvestmentDto investment, string? newTagName)
+        public async Task<IActionResult> Create([Bind("Id,TagId,Ticker,PurchasePrice,Quantity,DateInvested")] InvestmentDto investment, string? newTagName)
         {
             if (!string.IsNullOrEmpty(newTagName))
             {
@@ -99,12 +78,24 @@ namespace BudgetTracker.Controllers
             {
                 return View(investment);
             }
+
+            // Add current value to the investment object before updating
+            var stockPrice = await _stockPriceAppService.GetByTickerAsync(investment.Ticker);
+            if (stockPrice != null)
+            {
+                investment.CurrentValue = stockPrice.Price * investment.Quantity;
+            }
+            else
+            {
+                ModelState.AddModelError("Ticker", "Invalid ticker symbol.");
+                return View(investment);
+            }
+
             await _investmentAppService.CreateAsync(investment, CurrentUserId);
             return RedirectToAction(nameof(Index));
         }
 
-        // GET: Investment/Edit/5
-        public async Task<IActionResult> Edit(int? id)
+        public async Task<IActionResult> EditModal(int? id)
         {
             if (id == null)
             {
@@ -118,7 +109,10 @@ namespace BudgetTracker.Controllers
             }
             var tags = _tagAppService.GetAllTagsAsync(RecordType.Investment, CurrentUserId);
             ViewBag.Tags = new SelectList(tags.Result, "Id", "Name");
-            return View(investment);
+            var tickers = await _stockPriceAppService.GetAllAsync();
+            ViewBag.Tickers = new SelectList(tickers, "Ticker", "Ticker");
+
+            return PartialView("_EditModal", investment);
         }
 
         // POST: Investment/Edit/5
@@ -126,7 +120,7 @@ namespace BudgetTracker.Controllers
         // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,TagId,Amount,DateInvested,CurrentValue")] InvestmentDto investment, string? newTagName)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,TagId,Ticker,PurchasePrice,Quantity,DateInvested")] InvestmentDto investment, string? newTagName)
         {
             if (!string.IsNullOrEmpty(newTagName))
             {
@@ -146,6 +140,18 @@ namespace BudgetTracker.Controllers
 
             if (!ModelState.IsValid)
             {
+                return View(investment);
+            }
+
+            // Add current value to the investment object before updating
+            var stockPrice = await _stockPriceAppService.GetByTickerAsync(investment.Ticker);
+            if (stockPrice != null)
+            {
+                investment.CurrentValue = stockPrice.Price * investment.Quantity;
+            }
+            else
+            {
+                ModelState.AddModelError("Ticker", "Invalid ticker symbol.");
                 return View(investment);
             }
 

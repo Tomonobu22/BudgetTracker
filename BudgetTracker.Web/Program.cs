@@ -39,6 +39,9 @@ builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
 builder.Services.AddScoped<IImportQueueService, ImportQueueService>();
 builder.Services.AddScoped<IImportProcessingService, ImportProcessingService>();
 builder.Services.AddScoped<ICsvImportService, CsvImportService>();
+builder.Services.AddScoped<ICacheService, CacheService>();
+builder.Services.AddScoped<IStockPriceRepository, StockPriceRepository>();
+builder.Services.AddScoped<IStockPriceAppService, StockPriceAppService>();
 
 // Token Validation Parameters
 var tokenValidationParameters = new TokenValidationParameters
@@ -59,10 +62,12 @@ builder.Services.AddSingleton(tokenValidationParameters);
 var storageConnectionString = builder.Configuration["AzureStorage:ConnectionString"];
 if (string.IsNullOrEmpty(storageConnectionString))
 {
-    throw new InvalidOperationException("Azure Storage connection string is not configured.");
+    // throw new InvalidOperationException("Azure Storage connection string is not configured.");
 }
-builder.Services.AddSingleton(new BlobServiceClient(storageConnectionString));
-builder.Services.AddSingleton(new QueueServiceClient(storageConnectionString));
+else { 
+    builder.Services.AddSingleton(new BlobServiceClient(storageConnectionString));
+    builder.Services.AddSingleton(new QueueServiceClient(storageConnectionString));
+}
 
 // Add Identity services 
 builder.Services.AddDefaultIdentity<IdentityUser>(options => options.SignIn.RequireConfirmedAccount = false).AddEntityFrameworkStores<AppDbContext>();
@@ -125,6 +130,9 @@ builder.Services.AddCors(options =>
                .AllowAnyHeader();
     });
 });
+
+// Cache
+builder.Services.AddMemoryCache();
 
 var app = builder.Build();
 

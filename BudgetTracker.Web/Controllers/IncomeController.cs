@@ -25,57 +25,30 @@ namespace BudgetTracker.Controllers
         private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         // GET: Income
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(int page = 1)
         {
-            var incomes = await _incomeAppService.GetAllByUserAsync(CurrentUserId);
-            var source = incomes.Select(i => i.Tag?.Name).Distinct().ToList();
+            // For add new
+            var tags = _tagAppService.GetAllTagsAsync(RecordType.Income, CurrentUserId);
+            ViewBag.Tags = new SelectList(tags.Result, "Id", "Name");
+
+            var incomes = await _incomeAppService.GetPagedByUserAsync(CurrentUserId, new PagingRequestDto { PageNumber = page, PageSize = 10 });
+            var source = tags.Result.Select(t => t.Name).Distinct().ToList();
             ViewBag.Sources = source;
             return View(incomes);
         }
 
         // GET: Filtered Income
-        public async Task<IActionResult> Filter(string? source, DateTime? startDate, DateTime? endDate)
+        public async Task<IActionResult> Filter(string? source, string? description, DateTime? startDate, DateTime? endDate, int page = 1)
         {
-            var incomes = await _incomeAppService.GetAllByUserAsync(CurrentUserId);
-            if (!string.IsNullOrEmpty(source))
+            var filter = new IncomeFilterDto
             {
-                incomes = incomes.Where(i => i.Tag != null && i.Tag.Name.ToLower() == source.ToLower());
-            }
-            if (startDate.HasValue)
-            {
-                incomes = incomes.Where(i => i.DateReceived >= startDate.Value);
-            }
-            if (endDate.HasValue)
-            {
-                incomes = incomes.Where(i => i.DateReceived <= endDate.Value);
-            }
-
+                Source = source,
+                Description = description,
+                StartDate = startDate,
+                EndDate = endDate
+            };
+            var incomes = await _incomeAppService.GetPagedByUserAsync(CurrentUserId, new PagingRequestDto { PageNumber = page, PageSize = 10 }, filter);
             return PartialView("_IncomeTablePartial", incomes);
-        }
-
-        // GET: Income/Details/5
-        public async Task<IActionResult> Details(int? id)
-        {
-            if (id == null)
-            {
-                return NotFound();
-            }
-
-            var income = await _incomeAppService.GetByIdAsync(id.Value, CurrentUserId);
-            if (income == null)
-            {
-                return NotFound();
-            }
-
-            return View(income);
-        }
-
-        // GET: Income/Create
-        public IActionResult Create()
-        {
-            var tags = _tagAppService.GetAllTagsAsync(RecordType.Income, CurrentUserId);
-            ViewBag.Tags = new SelectList(tags.Result, "Id", "Name");
-            return View();
         }
 
         // POST: Income/Create
@@ -83,7 +56,7 @@ namespace BudgetTracker.Controllers
         // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,TagId,Amount,DateReceived")] IncomeDto income, string? newTagName)
+        public async Task<IActionResult> Create([Bind("Id,TagId,Description,Amount,DateReceived")] IncomeDto income, string? newTagName)
         {
             if (!string.IsNullOrEmpty(newTagName))
             {
@@ -104,8 +77,7 @@ namespace BudgetTracker.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // GET: Income/Edit/5
-        public async Task<IActionResult> Edit(int? id)
+        public async Task<IActionResult> EditModal(int? id)
         {
             if (id == null)
             {
@@ -119,7 +91,7 @@ namespace BudgetTracker.Controllers
             }
             var tags = _tagAppService.GetAllTagsAsync(RecordType.Income, CurrentUserId);
             ViewBag.Tags = new SelectList(tags.Result, "Id", "Name");
-            return View(income);
+            return PartialView("_EditModal", income);
         }
 
         // POST: Income/Edit/5
@@ -128,7 +100,7 @@ namespace BudgetTracker.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,TagId,Amount,DateReceived")] IncomeDto dto, string? newTagName)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,TagId,Description,Amount,DateReceived")] IncomeDto dto, string? newTagName)
         {
             if (!string.IsNullOrEmpty(newTagName))
             {

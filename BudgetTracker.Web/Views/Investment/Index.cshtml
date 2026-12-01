@@ -1,15 +1,16 @@
-﻿@model IEnumerable<BudgetTracker.Core.DTOs.InvestmentDto>
+﻿@using BudgetTracker.Core.DTOs;
+@model PagedResultDto<InvestmentDto>
 
 @{
     ViewData["Title"] = "Investment Dashboard";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="mb-0">@ViewData["Title"]</h1>
-    <a class="btn btn-primary" asp-action="Create">Add New Investment</a>
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <h3 class="mb-0">@ViewData["Title"]</h3>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addInvestmentModal">Add New Investment</button>
 </div>
 
-<div class="card shadow-sm mb-4">
+<div class="card shadow-sm mb-2">
     <div class="card-body">
         <div class="row g-3 align-items-end">
             <div class="col-md-3">
@@ -34,7 +35,7 @@
             </div>
 
             <div class="col-md-3 d-flex justify-content-end">
-                <button id="filterBtn" class="btn btn-primary me-2">
+                <button id="filterBtn" class="btn btn-outline-primary me-2">
                     <i class="bi bi-search"></i> Filter
                 </button>
                 <button id="clearBtn" class="btn btn-outline-secondary">
@@ -49,6 +50,36 @@
     <partial name="_InvestmentTablePartial" model="Model" />
 </div>
 
+<div class="modal fade" id="addInvestmentModal" tabindex="-1" aria-labelledby="addInvestmentModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addInvestmentModalLabel">Add New Investment</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <partial name="_CreateModal" model="new BudgetTracker.Core.DTOs.InvestmentDto()" />
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editModal" tabindex="-1" aria-labelledby="editModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editModalLabel">Edit Investment</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="editInvestmentContainer">
+                    Loading...
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <script>
         var currentType = $('#type').val();
@@ -56,11 +87,11 @@
         var currentEndDate = $('#endDate').val();
 
         // Function to load filtered data via AJAX
-        function loadFilteredData(type, startDate, endDate) {
+        function loadFilteredData(type, startDate, endDate, page) {
                $.ajax({
                    url: '@Url.Action("Filter", "Investment")',
                    type: 'GET',
-                   data: { type: type, startDate: startDate, endDate: endDate },
+                   data: { type: type, startDate: startDate, endDate: endDate, page: page },
                    success: function (result) {
                        $('#investmentTableContainer').html(result);
                        // Update current filter values
@@ -80,6 +111,15 @@
                });
            }
 
+        // Handle pagination click
+        $('#investmentTableContainer').on('click', '.page-link', function (e) {
+            e.preventDefault();
+            var page = $(this).data('page');
+            if (!page) return;
+
+            loadFilteredData(currentType, currentStartDate, currentEndDate, page);
+        });
+
         // Trigger filter
         $('#filterBtn').on('click', function (e) {
             e.preventDefault();
@@ -89,7 +129,7 @@
             if (type === currentType && startDate === currentStartDate && endDate === currentEndDate) {
                 return; // No changes in filters
             }
-            loadFilteredData(type, startDate, endDate);
+            loadFilteredData(type, startDate, endDate, 1);
         });
 
         // Clear filters
@@ -103,7 +143,27 @@
             if (!currentType && !currentStartDate && !currentEndDate) {
                 return;
             }
-            loadFilteredData('', '', '');
+            loadFilteredData('', '', '', 1);
+        });
+
+        // Load edit form in modal
+        $('#editModal').on('show.bs.modal', function (event) {
+            var button = $(event.relatedTarget);
+            var investmentId = button.data('id');
+            var container = $('#editInvestmentContainer');
+            container.html('Loading...');
+
+            $.ajax({
+                url: '@Url.Action("EditModal", "Investment")',
+                type: 'GET',
+                data: { id: investmentId },
+                success: function (result) {
+                    container.html(result);
+                },
+                error: function () {
+                    container.html('Error loading data.');
+                }
+            });
         });
     </script>
 }

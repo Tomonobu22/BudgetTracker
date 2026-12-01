@@ -28,33 +28,17 @@ namespace BudgetTracker.Controllers
         private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         // GET: Tag
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(int page = 1)
         {
-            var tags = (await _tagAppService.GetAllTagsAsync(RecordType.Empty, CurrentUserId)).OrderBy(t => t.Context).ThenBy(t => t.Name);
+            var tags = await _tagAppService.GetPagedByUserAsync(CurrentUserId, new PagingRequestDto { PageNumber = page, PageSize = 10 });
             return View(tags);
         }
 
         // GET: Filtered Tag
-        public async Task<IActionResult> Filter(RecordType? context, string? tagName)
+        public async Task<IActionResult> Filter(RecordType? context, string? tagName, int page = 1)
         {
-            var tags = await _tagAppService.GetAllTagsAsync(RecordType.Empty, CurrentUserId);
-            if (context != null && context != RecordType.Empty)
-            {
-                tags = tags.Where(t => t.Context == context).OrderBy(t => t.Name);
-            }
-            if (!string.IsNullOrEmpty(tagName))
-            {
-                tags = tags.Where(t => t.Name.Contains(tagName, StringComparison.OrdinalIgnoreCase)).OrderBy(t => t.Name);
-            }
+            var tags = await _tagAppService.GetPagedByUserAsync(CurrentUserId, new PagingRequestDto { PageNumber = page, PageSize = 10 }, tagName, context);
             return PartialView("_TagTablePartial", tags);
-        }
-
-        // GET: Tag/Create
-        public IActionResult Create()
-        {
-            List<RecordType> contexts = new List<RecordType> { RecordType.Income, RecordType.Expense, RecordType.Investment };
-            ViewBag.Contexts = new SelectList(contexts);
-            return View();
         }
 
         // POST: Tag/Create
@@ -72,8 +56,7 @@ namespace BudgetTracker.Controllers
             return View(tag);
         }
 
-        // GET: Tag/Edit/5
-        public async Task<IActionResult> Edit(int? id)
+        public async Task<IActionResult> EditModal(int? id)
         {
             if (id == null)
             {
@@ -85,8 +68,10 @@ namespace BudgetTracker.Controllers
             {
                 return NotFound();
             }
-            return View(tag);
+
+            return PartialView("_EditModal", tag);
         }
+
 
         // POST: Tag/Edit/5
         // To protect from overposting attacks, enable the specific properties you want to bind to.
@@ -154,12 +139,12 @@ namespace BudgetTracker.Controllers
 
                 if (hasIncomes || hasExpenses || hasInvestments)
                 {
-                    ModelState.AddModelError(string.Empty, "Tag cannot be deleted as it is associated with existing records.");
-                    return View(tag);
+                    TempData["Error"] = "Tag cannot be deleted as it is associated with existing records.";
                 }
                 else
                 {
                     await _tagAppService.RemoveTagAsync(id, CurrentUserId);
+                    TempData["Success"] = "Tag deleted successfully.";
                 }
                 return RedirectToAction(nameof(Index));
             }

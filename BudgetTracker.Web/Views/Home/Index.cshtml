@@ -47,7 +47,7 @@
         </div>
 
         <div class="col-md-4">
-            <div class="card text-white bg-info shadow-sm h-100">
+            <div class="card text-white bg-secondary shadow-sm h-100">
                 <div class="card-body">
                     <h6 class="card-title text-uppercase">Investments @Model.Year</h6>
                     <h3 class="fw-bold">@Model.TotalInvestments.ToString("C")</h3>
@@ -105,6 +105,7 @@
         @Html.Raw(Json.Serialize(Model.MonthNames)),
         @Html.Raw(Json.Serialize(Model.MonthlyIncome)),
         @Html.Raw(Json.Serialize(Model.MonthlyExpenses)),
-        @Html.Raw(Json.Serialize(Model.MonthlyInvestments))
+        @Html.Raw(Json.Serialize(Model.MonthlyInvestments)),
+        @Html.Raw(Json.Serialize(Model.MonthlyInvestmentCurrent))
     );
 </script>

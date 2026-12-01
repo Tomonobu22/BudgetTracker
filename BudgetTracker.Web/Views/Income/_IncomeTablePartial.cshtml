@@ -1,34 +1,72 @@
-﻿@model IEnumerable<BudgetTracker.Core.DTOs.IncomeDto>
+﻿@using BudgetTracker.Core.DTOs
+@model PagedResultDto<IncomeDto>
 
-@{
-    var totalFilteredIncome = Model.Sum(i => i.Amount);
-}
-<div class="alert alert-success">
-    <strong>Total <span id="filteredLabel" class="d-none">Filtered</span> Income:</strong> @totalFilteredIncome.ToString("C")
+<div class="alert alert-success mb-2">
+    <strong>Total <span id="filteredLabel" class="d-none">Filtered</span> Income:</strong> @Model.TotalAmount.ToString("C")
 </div>
 
 <table class="table table-striped table-hover">
     <thead class="table-dark">
         <tr>
             <th>Source</th>
+            <th>Description</th>
             <th>Amount</th>
             <th>Date</th>
             <th>Actions</th>
         </tr>
     </thead>
     <tbody>
-        @foreach (var item in Model)
+        @foreach (var item in Model.Items)
         {
             <tr>
-                <td>@item.Tag?.Name</td>
-                <td>@item.Amount.ToString("C")</td>
-                <td>@item.DateReceived.ToShortDateString()</td>
-                <td>
-                    <a class="btn btn-sm btn-secondary" asp-action="Edit" asp-route-id="@item.Id">Edit</a>
-                    <a class="btn btn-sm btn-secondary" asp-action="Details" asp-route-id="@item.Id">Details</a>
-                    <a class="btn btn-sm btn-danger" asp-action="Delete" asp-route-id="@item.Id">Delete</a>
+                <td style="width: 20%;">@item.Tag?.Name</td>
+                <td style="width: 20%;">@item.Description</td>
+                <td style="width: 20%;">@item.Amount.ToString("C")</td>
+                <td style="width: 20%;">@item.DateReceived.ToShortDateString()</td>
+                <td style="width: 20%;">
+                    <button class="btn btn-sm btn-secondary" data-bs-toggle="modal" data-bs-target="#editModal" data-id="@item.Id" title="Edit"><i class="bi bi-pencil-square"></i></button>
+                    <form asp-action="Delete"
+                          asp-route-id="@item.Id"
+                          method="post"
+                          class="d-inline">
+
+                        <button type="submit"
+                                class="btn btn-sm btn-outline-danger"
+                                title="Delete"
+                                onclick="return confirm('Are you sure you want to delete this income?');">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </form>
                 </td>
             </tr>
         }
     </tbody>
 </table>
+
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Income pagination">
+        <ul class="pagination justify-content-center">
+            @if (Model.PageNumber > 1)
+            {
+                <li class="page-item">
+                    <a class="page-link" href="#" data-page="@(Model.PageNumber - 1)">Previous</a>
+                </li>
+            }
+
+            @for (int i = 1; i <= Model.TotalPages; i++)
+            {
+                <li class="page-item @(i == Model.PageNumber ? "active" : "")">
+                    <a class="page-link" href="#" data-page="@i">@i</a>
+                </li>
+            }
+
+            @if (Model.PageNumber < Model.TotalPages)
+            {
+                <li class="page-item">
+                    <a class="page-link" href="#" data-page="@(Model.PageNumber + 1)">Next</a>
+                </li>
+            }
+        </ul>
+    </nav>
+}

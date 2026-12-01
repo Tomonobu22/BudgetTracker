@@ -22,7 +22,7 @@ namespace BudgetTracker.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("BudgetTracker.Models.Expense", b =>
+            modelBuilder.Entity("BudgetTracker.Core.Models.Expense", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -41,6 +41,9 @@ namespace BudgetTracker.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("ImportId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("TagId")
                         .HasColumnType("int");
 
@@ -55,7 +58,7 @@ namespace BudgetTracker.Migrations
                     b.ToTable("Expenses");
                 });
 
-            modelBuilder.Entity("BudgetTracker.Models.Import", b =>
+            modelBuilder.Entity("BudgetTracker.Core.Models.Import", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -73,6 +76,9 @@ namespace BudgetTracker.Migrations
                     b.Property<string>("FileName")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ImportType")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("ProcessedAt")
                         .HasColumnType("datetime2");
@@ -92,7 +98,7 @@ namespace BudgetTracker.Migrations
                     b.ToTable("Imports");
                 });
 
-            modelBuilder.Entity("BudgetTracker.Models.Income", b =>
+            modelBuilder.Entity("BudgetTracker.Core.Models.Income", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -106,6 +112,13 @@ namespace BudgetTracker.Migrations
 
                     b.Property<DateTime>("DateReceived")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("ImportId")
+                        .HasColumnType("int");
 
                     b.Property<int?>("TagId")
                         .HasColumnType("int");
@@ -121,17 +134,13 @@ namespace BudgetTracker.Migrations
                     b.ToTable("Incomes");
                 });
 
-            modelBuilder.Entity("BudgetTracker.Models.Investment", b =>
+            modelBuilder.Entity("BudgetTracker.Core.Models.Investment", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<decimal>("Amount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("CurrentValue")
                         .HasPrecision(18, 2)
@@ -140,8 +149,22 @@ namespace BudgetTracker.Migrations
                     b.Property<DateTime>("DateInvested")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("ImportId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("PurchasePrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int?>("TagId")
                         .HasColumnType("int");
+
+                    b.Property<string>("Ticker")
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("UserId")
                         .IsRequired()
@@ -151,10 +174,12 @@ namespace BudgetTracker.Migrations
 
                     b.HasIndex("TagId");
 
+                    b.HasIndex("Ticker");
+
                     b.ToTable("Investments");
                 });
 
-            modelBuilder.Entity("BudgetTracker.Models.RefreshToken", b =>
+            modelBuilder.Entity("BudgetTracker.Core.Models.RefreshToken", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -190,7 +215,29 @@ namespace BudgetTracker.Migrations
                     b.ToTable("RefreshTokens");
                 });
 
-            modelBuilder.Entity("BudgetTracker.Models.Tag", b =>
+            modelBuilder.Entity("BudgetTracker.Core.Models.StockPrice", b =>
+                {
+                    b.Property<string>("Ticker")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Ticker");
+
+                    b.ToTable("StockPrices");
+                });
+
+            modelBuilder.Entity("BudgetTracker.Core.Models.Tag", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -417,34 +464,41 @@ namespace BudgetTracker.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
-            modelBuilder.Entity("BudgetTracker.Models.Expense", b =>
+            modelBuilder.Entity("BudgetTracker.Core.Models.Expense", b =>
                 {
-                    b.HasOne("BudgetTracker.Models.Tag", "Tag")
+                    b.HasOne("BudgetTracker.Core.Models.Tag", "Tag")
                         .WithMany()
                         .HasForeignKey("TagId");
 
                     b.Navigation("Tag");
                 });
 
-            modelBuilder.Entity("BudgetTracker.Models.Income", b =>
+            modelBuilder.Entity("BudgetTracker.Core.Models.Income", b =>
                 {
-                    b.HasOne("BudgetTracker.Models.Tag", "Tag")
+                    b.HasOne("BudgetTracker.Core.Models.Tag", "Tag")
                         .WithMany()
                         .HasForeignKey("TagId");
 
                     b.Navigation("Tag");
                 });
 
-            modelBuilder.Entity("BudgetTracker.Models.Investment", b =>
+            modelBuilder.Entity("BudgetTracker.Core.Models.Investment", b =>
                 {
-                    b.HasOne("BudgetTracker.Models.Tag", "Tag")
+                    b.HasOne("BudgetTracker.Core.Models.Tag", "Tag")
                         .WithMany()
                         .HasForeignKey("TagId");
+
+                    b.HasOne("BudgetTracker.Core.Models.StockPrice", "StockPrice")
+                        .WithMany()
+                        .HasForeignKey("Ticker")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("StockPrice");
 
                     b.Navigation("Tag");
                 });
 
-            modelBuilder.Entity("BudgetTracker.Models.RefreshToken", b =>
+            modelBuilder.Entity("BudgetTracker.Core.Models.RefreshToken", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", "User")
                         .WithMany()
