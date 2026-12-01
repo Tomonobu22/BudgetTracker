@@ -38,5 +38,5 @@ jobs:
           website-name: ${{ secrets.MONSTERASP_WEBSITE_NAME }}
           server-computer-name: ${{ secrets.MONSTERASP_SERVER_COMPUTER_NAME }}
           server-username: ${{ secrets.MONSTERASP_SERVER_USERNAME }}
-          server-password: ${{ secrets.MONSTERASP_PASSWORD }}
+          server-password: ${{ secrets.MONSTERASP_SERVER_PASSWORD }}
           
