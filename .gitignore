@@ -66,3 +66,4 @@ docker-compose.override.yml
 # Azure Functions local settings
 **/local.settings.json
 /__blobstorage__
+/BudgetTracker.Web/App_Data/Imports
