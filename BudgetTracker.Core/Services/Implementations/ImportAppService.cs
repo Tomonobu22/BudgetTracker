@@ -10,8 +10,8 @@ namespace BudgetTracker.Core.Services.Implementations
     public class ImportAppService: IImportAppService
     {
         private readonly IImportRepository _importRepository;
-        private readonly IBlobStorageService _blobStorageService;
-        private readonly IImportQueueService _importQueueService;
+        private readonly IFileStorageService _fileStorageService;
+        private readonly IBackgroundImportScheduler _backgroundImportScheduler;
         private readonly IIncomeRepository _incomeRepository;
         private readonly IExpenseRepository _expenseRepository;
         private readonly IInvestmentRepository _investmentRepository;
@@ -19,16 +19,16 @@ namespace BudgetTracker.Core.Services.Implementations
         private const int DailyUploadLimit = 5; // Example limit, can be configured
 
         public ImportAppService(IImportRepository importRepository, 
-            IBlobStorageService blobStorageService, 
-            IImportQueueService importQueueService,
+            IFileStorageService fileStorageService,
+            IBackgroundImportScheduler backgroundImportScheduler,
             IIncomeRepository incomeRepository,
             IExpenseRepository expenseRepository,
             IInvestmentRepository investmentRepository,
             IMapper mapper) 
         {
             _importRepository = importRepository;
-            _blobStorageService = blobStorageService;
-            _importQueueService = importQueueService;
+            _fileStorageService = fileStorageService;
+            _backgroundImportScheduler = backgroundImportScheduler;
             _incomeRepository = incomeRepository;
             _expenseRepository = expenseRepository;
             _investmentRepository = investmentRepository;
@@ -45,8 +45,7 @@ namespace BudgetTracker.Core.Services.Implementations
 
             var import = new Import
             {
-                FileName = request.FileName,
-                BlobName = $"imports/{Guid.NewGuid()}{Path.GetExtension(request.FileName)}",
+                OriginalFileName = request.FileName,
                 UserId = userId,
                 Status = ImportStatus.Pending,
                 UploadedAt = DateTime.UtcNow,
@@ -56,18 +55,22 @@ namespace BudgetTracker.Core.Services.Implementations
             // Create import entity
             await _importRepository.AddAsync(import);
 
-            // Upload file to blob storage
+            // Upload file to file storage
             try {
-                await _blobStorageService.UploadAsync(request.Content, import.BlobName, request.ContentType, cancellationToken);
+                //await _blobStorageService.UploadAsync(request.Content, import.BlobName, request.ContentType, cancellationToken);
+                var storedFileName = await _fileStorageService.UploadAsync(request.Content, import.OriginalFileName);
+                import.StoredFileName = storedFileName;
+                await _importRepository.UpdateAsync(import);
+
                 // Enqueue import for processing
-                await _importQueueService.EnqueueImportAsync(import.Id);
+                await _backgroundImportScheduler.EnqueueImportAsync(import.Id);
             }
             catch (Exception ex)
             {
-                // Handle blob storage upload failure
+                // Handle file storage upload failure
                 import.Status = ImportStatus.Failed;
                 await _importRepository.UpdateAsync(import);
-                throw new Exception("Failed to upload file to blob storage.", ex);
+                throw new Exception("Failed to upload file to file storage.", ex);
             }
 
             return _mapper.Map<ImportDto>(import);
@@ -108,8 +111,8 @@ namespace BudgetTracker.Core.Services.Implementations
                     throw new InvalidOperationException("Unknown import type");
             }
 
-            // Before deleting the import we need to delete the associated blob from storage
-            await _blobStorageService.DeleteAsync(import.BlobName);
+            // Before deleting the import we need to delete the associated file from storage
+            await _fileStorageService.DeleteAsync(import.StoredFileName);
 
             await _importRepository.DeleteAsync(import);
         }

@@ -7,16 +7,16 @@ namespace BudgetTracker.Core.Services.Implementations
     public class ImportProcessingService : IImportProcessingService
     {
         private readonly IImportRepository _importRepository;
-        private readonly IBlobStorageService _blobStorageService;
+        private readonly IFileStorageService _fileStorageService;
         private readonly ICsvImportService _csvImportService;
         private readonly IExpenseRepository _expenseRepository;
         private readonly IIncomeRepository _incomeRepository;
         private readonly IInvestmentRepository _investmentRepository;
 
-        public ImportProcessingService(IImportRepository importRepository, IBlobStorageService blobStorageService, ICsvImportService csvImportService, IExpenseRepository expenseRepository, IIncomeRepository incomeRepository, IInvestmentRepository investmentRepository)
+        public ImportProcessingService(IImportRepository importRepository, IFileStorageService fileStorageService, ICsvImportService csvImportService, IExpenseRepository expenseRepository, IIncomeRepository incomeRepository, IInvestmentRepository investmentRepository)
         {
             _importRepository = importRepository;
-            _blobStorageService = blobStorageService;
+            _fileStorageService = fileStorageService;
             _csvImportService = csvImportService;
             _expenseRepository = expenseRepository;
             _incomeRepository = incomeRepository;
@@ -33,7 +33,7 @@ namespace BudgetTracker.Core.Services.Implementations
             await _importRepository.UpdateAsync(import);
 
             try { 
-                var stream = await _blobStorageService.DownloadAsync(import.BlobName, cancellationToken);
+                var stream = await _fileStorageService.DownloadAsync(import.StoredFileName);
 
                 switch (import.ImportType)
                 {

@@ -3,6 +3,8 @@ using BudgetTracker.Core.Repositories.Implementations;
 using BudgetTracker.Core.Repositories.Interfaces;
 using BudgetTracker.Core.Services.Implementations;
 using BudgetTracker.Core.Services.Interfaces;
+using BudgetTracker.Web.Authorization;
+using BudgetTracker.Web.Services.Implementations;
 using Microsoft.EntityFrameworkCore;
 using BudgetTracker.Core.Mapping;
 using Microsoft.AspNetCore.Identity;
@@ -10,6 +12,8 @@ using Microsoft.IdentityModel.Tokens;
 using System.Threading.RateLimiting;
 using Azure.Storage.Blobs;
 using Azure.Storage.Queues;
+using Hangfire;
+using Hangfire.SqlServer;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -35,13 +39,12 @@ builder.Services.AddScoped<IInvestmentAppService, InvestmentAppService>();
 builder.Services.AddScoped<IReportAppService, ReportAppService>();
 builder.Services.AddScoped<ITagAppService, TagAppService>();
 builder.Services.AddScoped<IImportAppService, ImportAppService>();
-builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
-builder.Services.AddScoped<IImportQueueService, ImportQueueService>();
 builder.Services.AddScoped<IImportProcessingService, ImportProcessingService>();
 builder.Services.AddScoped<ICsvImportService, CsvImportService>();
 builder.Services.AddScoped<ICacheService, CacheService>();
 builder.Services.AddScoped<IStockPriceRepository, StockPriceRepository>();
 builder.Services.AddScoped<IStockPriceAppService, StockPriceAppService>();
+builder.Services.AddScoped<IBackgroundImportScheduler, HangfireImportQueueService>();
 
 // Token Validation Parameters
 var tokenValidationParameters = new TokenValidationParameters
@@ -59,15 +62,16 @@ var tokenValidationParameters = new TokenValidationParameters
 // Register the token validation parameters as a singleton so it can be injected wherever needed
 builder.Services.AddSingleton(tokenValidationParameters);
 
-var storageConnectionString = builder.Configuration["AzureStorage:ConnectionString"];
-if (string.IsNullOrEmpty(storageConnectionString))
+
+// Import storage configuration
+var importStoragePath = builder.Configuration["FileStorage:ImportPath"];
+if (string.IsNullOrEmpty(importStoragePath))
 {
-    // throw new InvalidOperationException("Azure Storage connection string is not configured.");
+    throw new InvalidOperationException("Import storage path is not configured.");
 }
-else { 
-    builder.Services.AddSingleton(new BlobServiceClient(storageConnectionString));
-    builder.Services.AddSingleton(new QueueServiceClient(storageConnectionString));
-}
+var fullImportPath = Path.GetFullPath(importStoragePath, builder.Environment.ContentRootPath);
+Directory.CreateDirectory(fullImportPath);
+builder.Services.AddScoped<IFileStorageService>(_ => new LocalFileStorageService(fullImportPath));
 
 // Add Identity services 
 builder.Services.AddDefaultIdentity<IdentityUser>(options => options.SignIn.RequireConfirmedAccount = false).AddEntityFrameworkStores<AppDbContext>();
@@ -134,6 +138,19 @@ builder.Services.AddCors(options =>
 // Cache
 builder.Services.AddMemoryCache();
 
+// Hangfire configuration
+// Configure Hangfire to use SQL Server storage. Configures persistent job storage, dashboard, and background job processing.
+builder.Services.AddHangfire(config =>
+{
+    config.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UseSqlServerStorage(builder.Configuration.GetConnectionString("DefaultConnection"));
+});
+// Add Hangfire server to process jobs. Starts the background worker that processes queued jobs.
+builder.Services.AddHangfireServer();
+
+
 var app = builder.Build();
 
 // Apply pending EF Core migrations and create the database if it doesn't exist
@@ -158,6 +175,10 @@ if (app.Environment.IsDevelopment())
     // Renders a web UI for exploring the API endpoints
     app.UseSwaggerUI();
     //app.UseCors("AllowAll");
+    app.UseHangfireDashboard("/hangfire", new DashboardOptions
+    {
+        Authorization = [new HangfireAuthorizationFilter()] // Custom authorization filter for dashboard access
+    });
 }
 
 app.UseCors("AllowSpecificOrigin");
