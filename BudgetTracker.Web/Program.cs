@@ -74,7 +74,9 @@ Directory.CreateDirectory(fullImportPath);
 builder.Services.AddScoped<IFileStorageService>(_ => new LocalFileStorageService(fullImportPath));
 
 // Add Identity services 
-builder.Services.AddDefaultIdentity<IdentityUser>(options => options.SignIn.RequireConfirmedAccount = false).AddEntityFrameworkStores<AppDbContext>();
+builder.Services.AddDefaultIdentity<IdentityUser>(options => options.SignIn.RequireConfirmedAccount = false)
+    .AddRoles<IdentityRole>()
+    .AddEntityFrameworkStores<AppDbContext>();
 
 // Register AutoMapper
 builder.Services.AddAutoMapper(cfg => { }, typeof(MappingProfile).Assembly);
@@ -153,11 +155,44 @@ builder.Services.AddHangfireServer();
 
 var app = builder.Build();
 
-// Apply pending EF Core migrations and create the database if it doesn't exist
 using (var scope = app.Services.CreateScope())
 {
-    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var serviceProvider = scope.ServiceProvider;
+
+    // Apply pending EF Core migrations and create the database if it doesn't exist
+    var dbContext = serviceProvider.GetRequiredService<AppDbContext>();
     dbContext.Database.Migrate();
+
+    // Create default roles if they don't exist
+    var roleManager = serviceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+    string[] roles = { "Admin", "User", "Demo" };
+
+    foreach (var role in roles)
+    {
+        var roleExists = await roleManager.RoleExistsAsync(role);
+        if (!roleExists)
+        {
+            await roleManager.CreateAsync(new IdentityRole(role));
+        }
+    }
+
+    // Temporarily change username for demo user
+    var userManager = serviceProvider.GetRequiredService<UserManager<IdentityUser>>();
+    var user = await userManager.FindByNameAsync("admin@budget.com");
+
+    if(user != null)
+    {
+        // remove role
+        var existingRoles = await userManager.GetRolesAsync(user);
+        if (existingRoles.Any())
+        {
+            await userManager.RemoveFromRolesAsync(user, existingRoles);
+        }
+        // add demo role
+        await userManager.AddToRoleAsync(user, "Demo");
+        await userManager.SetUserNameAsync(user, "user1@budget.com");
+        await userManager.SetEmailAsync(user, "tofu.dzn@gmail.com");
+    }
 }
 
 // Configure the HTTP request pipeline.
@@ -175,10 +210,6 @@ if (app.Environment.IsDevelopment())
     // Renders a web UI for exploring the API endpoints
     app.UseSwaggerUI();
     //app.UseCors("AllowAll");
-    app.UseHangfireDashboard("/hangfire", new DashboardOptions
-    {
-        Authorization = [new HangfireAuthorizationFilter()] // Custom authorization filter for dashboard access
-    });
 }
 
 app.UseCors("AllowSpecificOrigin");
@@ -188,6 +219,30 @@ app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Hangfire dashboard configuration with custom authorization filter.
+app.UseHangfireDashboard("/hangfire", new DashboardOptions
+{
+    Authorization = [new HangfireAuthorizationFilter()] // Custom authorization filter for dashboard access
+});
+
+
+// Block demo user for accessing identity account
+app.Use(async (context, next) =>
+{
+    if (context.User.Identity != null && context.User.Identity.IsAuthenticated)
+    {
+        if (context.Request.Path.StartsWithSegments("/Identity/Account/Manage") && context.User.IsInRole("Demo"))
+        {
+            // If the user is a demo user, redirect to an access denied page or return a forbidden status code
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsync("Access denied for demo users.");
+            return; // Stop further processing
+        }
+    }
+    await next(); // Call the next middleware in the pipeline
+});
+
 
 app.UseRateLimiter();
 app.MapStaticAssets();
