@@ -175,24 +175,6 @@ using (var scope = app.Services.CreateScope())
             await roleManager.CreateAsync(new IdentityRole(role));
         }
     }
-
-    // Temporarily change username for demo user
-    var userManager = serviceProvider.GetRequiredService<UserManager<IdentityUser>>();
-    var user = await userManager.FindByNameAsync("admin@budget.com");
-
-    if(user != null)
-    {
-        // remove role
-        var existingRoles = await userManager.GetRolesAsync(user);
-        if (existingRoles.Any())
-        {
-            await userManager.RemoveFromRolesAsync(user, existingRoles);
-        }
-        // add demo role
-        await userManager.AddToRoleAsync(user, "Demo");
-        await userManager.SetUserNameAsync(user, "user1@budget.com");
-        await userManager.SetEmailAsync(user, "tofu.dzn@gmail.com");
-    }
 }
 
 // Configure the HTTP request pipeline.
