@@ -58,14 +58,14 @@
 </div>
 
 <div class="modal fade" id="addExpenseModal" tabindex="-1" aria-labelledby="addExpenseModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="addExpenseModalLabel">Add New Expense</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <partial name="_CreateModal" model="new BudgetTracker.Core.DTOs.ExpenseDto()" />
+                <partial name="_CreateModal" model="@(ViewBag.CreateExpense as ExpenseDto ?? new ExpenseDto { DateIncurred = DateTime.Today })" />
             </div>
         </div>
     </div>
@@ -88,7 +88,13 @@
 </div>
 
 @section Scripts {
+    <script src="~/js/multi-date-calendar.js" asp-append-version="true"></script>
     <script>
+        @if (ViewBag.OpenCreateModal == true)
+        {
+            <text>bootstrap.Modal.getOrCreateInstance(document.getElementById('addExpenseModal')).show();</text>
+        }
+
         var currentCategory = $('#category').val();
         var currentDescription = $('#description').val();
         var currentStartDate = $('#startDate').val();

@@ -61,7 +61,7 @@
      aria-labelledby="addIncomeModalLabel"
      aria-hidden="true">
 
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="addIncomeModalLabel"> New Income </h5>
@@ -69,7 +69,7 @@
             </div>
 
             <div class="modal-body">
-                <partial name="_CreateModal" model="new BudgetTracker.Core.DTOs.IncomeDto()" />
+                <partial name="_CreateModal" model="@(ViewBag.CreateIncome as IncomeDto ?? new IncomeDto { DateReceived = DateTime.Today })" />
             </div>
         </div>
     </div>
@@ -98,7 +98,13 @@
 </div>
 
 @section Scripts {
+    <script src="~/js/multi-date-calendar.js" asp-append-version="true"></script>
     <script>
+        @if (ViewBag.OpenCreateModal == true)
+        {
+            <text>bootstrap.Modal.getOrCreateInstance(document.getElementById('addIncomeModal')).show();</text>
+        }
+
         var currentSource = $('#source').val();
         var currentDescription = $('#description').val();
         var currentStartDate = $('#startDate').val();

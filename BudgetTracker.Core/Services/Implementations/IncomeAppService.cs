@@ -42,6 +42,25 @@ namespace BudgetTracker.Core.Services.Implementations
             _cacheService.Remove(CacheKeys.AvailableYearsKey(userId));
         }
 
+        public async Task CreateForDatesAsync(IncomeDto dto, IEnumerable<DateTime> dates, string userId)
+        {
+            var incomes = dates.Select(date =>
+            {
+                var income = _mapper.Map<Income>(dto);
+                income.UserId = userId;
+                income.DateReceived = date;
+                return income;
+            }).ToList();
+
+            // Persist the whole selection in one save, then invalidate every affected year's summary.
+            await _incomeRepository.AddRangeAsync(incomes);
+            foreach (var year in incomes.Select(income => income.DateReceived.Year).Distinct())
+            {
+                _cacheService.Remove(CacheKeys.GetMonthlySummaryKey(userId, year));
+            }
+            _cacheService.Remove(CacheKeys.AvailableYearsKey(userId));
+        }
+
         public async Task AddAsync(IncomeDto dto, string userId)
         {
             var income = _mapper.Map<Income>(dto);

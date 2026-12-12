@@ -3,6 +3,7 @@ using BudgetTracker.Core.DTOs;
 using BudgetTracker.Core.Enums;
 using BudgetTracker.Core.Models;
 using BudgetTracker.Core.Services.Interfaces;
+using BudgetTracker.Web.Helpers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -64,8 +65,23 @@ namespace BudgetTracker.Controllers
         // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,TagId,Description,Amount,DateIncurred")] ExpenseDto expense, string? newTagName)
+        public async Task<IActionResult> Create([Bind("TagId,Description,Amount,DateIncurred")] ExpenseDto expense, string? newTagName, string[]? additionalDates)
         {
+            var dates = SelectedDates.Validate(expense.DateIncurred, nameof(expense.DateIncurred), "date incurred", "expense", additionalDates, ModelState);
+
+            if (!ModelState.IsValid)
+            {
+                var tags = await _tagAppService.GetAllTagsAsync(RecordType.Expense, CurrentUserId);
+                ViewBag.Tags = new SelectList(tags, "Id", "Name");
+                ViewBag.Categories = tags.Select(t => t.Name).Distinct().ToList();
+                ViewBag.CreateExpense = expense;
+                ViewBag.AdditionalDates = additionalDates ?? Array.Empty<string>();
+                ViewBag.NewTagName = newTagName;
+                ViewBag.OpenCreateModal = true;
+                var expenses = await _expenseAppService.GetPagedByUserAsync(CurrentUserId, new PagingRequestDto { PageNumber = 1, PageSize = 10 });
+                return View("Index", expenses);
+            }
+
             if (!string.IsNullOrEmpty(newTagName))
             {
                 var newTag = new TagDto
@@ -73,15 +89,10 @@ namespace BudgetTracker.Controllers
                     Name = newTagName,
                     Context = RecordType.Expense
                 };
-                var newId = await _tagAppService.CreateAsync(newTag, CurrentUserId);
-                expense.TagId = newId;
+                expense.TagId = await _tagAppService.CreateAsync(newTag, CurrentUserId);
             }
 
-            if (!ModelState.IsValid)
-            {
-                return View(expense);
-            }
-            await _expenseAppService.CreateAsync(expense, CurrentUserId);
+            await _expenseAppService.CreateForDatesAsync(expense, dates, CurrentUserId);
             return RedirectToAction(nameof(Index));
         }
 

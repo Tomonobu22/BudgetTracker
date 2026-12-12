@@ -50,6 +50,25 @@ namespace BudgetTracker.Core.Services.Implementations
             _cacheService.Remove(CacheKeys.GetMonthlySummaryKey(userId, expense.DateIncurred.Year));
             _cacheService.Remove(CacheKeys.AvailableYearsKey(userId));
         }
+
+        public async Task CreateForDatesAsync(ExpenseDto expenseDto, IEnumerable<DateTime> dates, string userId)
+        {
+            var expenses = dates.Select(date =>
+            {
+                var expense = _mapper.Map<Expense>(expenseDto);
+                expense.UserId = userId;
+                expense.DateIncurred = date;
+                return expense;
+            }).ToList();
+
+            await _expenseRepository.AddRangeAsync(expenses);
+            foreach (var year in expenses.Select(expense => expense.DateIncurred.Year).Distinct())
+            {
+                _cacheService.Remove(CacheKeys.GetMonthlySummaryKey(userId, year));
+            }
+            _cacheService.Remove(CacheKeys.AvailableYearsKey(userId));
+        }
+
         public async Task UpdateAsync(ExpenseDto expenseDto, string userId)
         {
             // Get the previous expense record to check if the year has changed

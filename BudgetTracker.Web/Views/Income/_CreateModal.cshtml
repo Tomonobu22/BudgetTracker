@@ -2,8 +2,8 @@
 
 
 <form asp-action="Create">
-    <input type="hidden" id="newTagName" name="newTagName" />
-    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <input type="hidden" id="newTagName" name="newTagName" value="@ViewBag.NewTagName" />
+    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
 
     <div class="mb-3 row align-items-center">
         <label class="col-sm-4 col-form-label text-end pe-3"><strong>Source:</strong></label>
@@ -29,11 +29,15 @@
         </div>
     </div>
 
-    <div class="mb-3 row align-items-center">
-        <label class="col-sm-4 col-form-label text-end pe-3"><strong>Date Received:</strong></label>
+    <div class="mb-3 row" data-multi-date-calendar>
+        <div class="col-sm-4 col-form-label text-end pe-3"><strong>Dates Received:</strong></div>
         <div class="col-sm-8">
-            <input asp-for="DateReceived" type="date" value="@DateTime.Now.ToString("yyyy-MM-dd")" class="form-control" />
+            <div data-calendar-fallback>
+                <label asp-for="DateReceived" class="form-label">Date received</label>
+                <input asp-for="DateReceived" type="date" class="form-control" required />
+            </div>
             <span asp-validation-for="DateReceived" class="text-danger"></span>
+            <partial name="_MultiDateCalendar" model='@("income")' />
         </div>
     </div>
 
