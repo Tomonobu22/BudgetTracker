@@ -121,17 +121,6 @@ namespace BudgetTracker.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, [Bind("Id,TagId,Description,Amount,DateIncurred")] ExpenseDto dto, string? newTagName)
         {
-            if (!string.IsNullOrEmpty(newTagName))
-            {
-                var newTag = new TagDto
-                {
-                    Name = newTagName,
-                    Context = RecordType.Expense
-                };
-                var newId = await _tagAppService.CreateAsync(newTag, CurrentUserId);
-                dto.TagId = newId;
-            }
-
             if (id != dto.Id)
             {
                 return NotFound();
@@ -139,11 +128,24 @@ namespace BudgetTracker.Controllers
 
             if (!ModelState.IsValid)
             {
-                return View(dto);
+                var tags = await _tagAppService.GetAllTagsAsync(RecordType.Expense, CurrentUserId);
+                ViewBag.Tags = new SelectList(tags, "Id", "Name");
+                ViewBag.NewTagName = newTagName;
+                return PartialView("_EditModal", dto);
             }
-                
+
+            if (!string.IsNullOrEmpty(newTagName))
+            {
+                var newTag = new TagDto
+                {
+                    Name = newTagName,
+                    Context = RecordType.Expense
+                };
+                dto.TagId = await _tagAppService.CreateAsync(newTag, CurrentUserId);
+            }
+
             await _expenseAppService.UpdateAsync(dto, CurrentUserId);
-            return RedirectToAction(nameof(Index));
+            return Json(new { success = true });
         }
 
         // GET: Expense/Delete/5

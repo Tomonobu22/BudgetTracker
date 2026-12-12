@@ -89,4 +89,33 @@ public class ExpenseControllerTests
         Assert.False(_controller.ModelState.IsValid);
         _expenses.Verify(e => e.CreateForDatesAsync(It.IsAny<ExpenseDto>(), It.IsAny<IEnumerable<DateTime>>(), It.IsAny<string>()), Times.Never);
     }
+
+    [Fact]
+    public async Task Edit_InvalidModel_ReturnsEditPartialWithTagsWithoutSaving()
+    {
+        var expense = new ExpenseDto { Id = 12 };
+        _controller.ModelState.AddModelError("Amount", "Amount is required.");
+
+        var result = await _controller.Edit(12, expense, "New category");
+
+        var partial = Assert.IsType<PartialViewResult>(result);
+        Assert.Equal("_EditModal", partial.ViewName);
+        Assert.IsType<Microsoft.AspNetCore.Mvc.Rendering.SelectList>(_controller.ViewBag.Tags);
+        Assert.Equal("New category", (string)_controller.ViewBag.NewTagName);
+        _tags.Verify(t => t.CreateAsync(It.IsAny<TagDto>(), It.IsAny<string>()), Times.Never);
+        _expenses.Verify(e => e.UpdateAsync(It.IsAny<ExpenseDto>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Edit_ValidModel_UpdatesAndReturnsSuccessJson()
+    {
+        var expense = new ExpenseDto { Id = 12, Description = "Rent", Amount = 1000, DateIncurred = new DateTime(2026, 1, 1) };
+        _expenses.Setup(e => e.UpdateAsync(expense, UserId)).Returns(Task.CompletedTask);
+
+        var result = await _controller.Edit(12, expense, null);
+
+        var json = Assert.IsType<JsonResult>(result);
+        Assert.Equal(true, json.Value!.GetType().GetProperty("success")!.GetValue(json.Value));
+        _expenses.Verify(e => e.UpdateAsync(expense, UserId), Times.Once);
+    }
 }

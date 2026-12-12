@@ -1,9 +1,9 @@
 ﻿@model BudgetTracker.Core.DTOs.ExpenseDto
 
-<form asp-action="Edit">
-    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+<form asp-action="Edit" data-edit-form>
+    @* <div asp-validation-summary="All" class="text-danger" role="alert"></div> *@
     <input type="hidden" asp-for="Id" />
-    <input type="hidden" id="newTagName" name="newTagName" />
+    <input type="hidden" id="newTagName" name="newTagName" value="@ViewBag.NewTagName" />
     <div class="mb-3 row align-items-center">
         <label asp-for="TagId" class="col-sm-4 col-form-label text-end pe-3">Category</label>
         <div class="col-sm-8">

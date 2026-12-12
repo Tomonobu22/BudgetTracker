@@ -104,4 +104,33 @@ public class IncomeControllerTests
         _tags.Verify(t => t.CreateAsync(It.IsAny<TagDto>(), It.IsAny<string>()), Times.Never);
         _incomes.Verify(i => i.CreateForDatesAsync(It.IsAny<IncomeDto>(), It.IsAny<IEnumerable<DateTime>>(), It.IsAny<string>()), Times.Never);
     }
+
+    [Fact]
+    public async Task Edit_InvalidModel_ReturnsEditPartialWithTagsWithoutSaving()
+    {
+        var income = new IncomeDto { Id = 12 };
+        _controller.ModelState.AddModelError("Description", "Description is required.");
+
+        var result = await _controller.Edit(12, income, "New source");
+
+        var partial = Assert.IsType<PartialViewResult>(result);
+        Assert.Equal("_EditModal", partial.ViewName);
+        Assert.IsType<Microsoft.AspNetCore.Mvc.Rendering.SelectList>(_controller.ViewBag.Tags);
+        Assert.Equal("New source", (string)_controller.ViewBag.NewTagName);
+        _tags.Verify(t => t.CreateAsync(It.IsAny<TagDto>(), It.IsAny<string>()), Times.Never);
+        _incomes.Verify(i => i.UpdateAsync(It.IsAny<IncomeDto>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Edit_ValidModel_UpdatesAndReturnsSuccessJson()
+    {
+        var income = new IncomeDto { Id = 12, Description = "Salary", Amount = 1000, DateReceived = new DateTime(2026, 1, 1) };
+        _incomes.Setup(i => i.UpdateAsync(income, UserId)).Returns(Task.CompletedTask);
+
+        var result = await _controller.Edit(12, income, null);
+
+        var json = Assert.IsType<JsonResult>(result);
+        Assert.Equal(true, json.Value!.GetType().GetProperty("success")!.GetValue(json.Value));
+        _incomes.Verify(i => i.UpdateAsync(income, UserId), Times.Once);
+    }
 }
